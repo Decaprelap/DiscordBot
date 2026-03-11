@@ -1,5 +1,6 @@
 import { Client, GatewayIntentBits, AttachmentBuilder } from 'discord.js';
 import { GoogleGenAI } from '@google/genai';
+import { removeBackground } from '@imgly/background-removal-node';
 import dotenv from 'dotenv';
 import { Buffer } from 'buffer';
 import * as fs from 'node:fs';
@@ -89,7 +90,13 @@ client.on('messageCreate', async (message) => {
             for (const part of response.candidates[0].content.parts) {
                 if (part.inlineData) {
                     const generatedBuffer = Buffer.from(part.inlineData.data, 'base64');
-                    const newAttachment = new AttachmentBuilder(generatedBuffer, { name: 'regenerated-character.png' });
+
+                    // Remove background to get transparent PNG
+                    await statusMessage.edit('Polishing your collectible...');
+                    const blob = await removeBackground(new Blob([generatedBuffer], { type: 'image/png' }));
+                    const transparentBuffer = Buffer.from(await blob.arrayBuffer());
+
+                    const newAttachment = new AttachmentBuilder(transparentBuffer, { name: 'regenerated-character.png' });
                     await statusMessage.edit({
                         content: `Congrats! You got a collectible!`,
                         files: [newAttachment],
@@ -114,7 +121,7 @@ client.on('messageCreate', async (message) => {
             if (error.status === 429 || (error.message && error.message.includes('429'))) {
                 await message.reply("⏳ Whoa there! The Gemini API is rate-limiting us. Please wait a minute and try again.");
             } else {
-                await message.reply("❌ Sorry, something went wrong while regenerating the image. Check the console for details.");
+                await message.reply("BZZZZT! Nothing this time. Try again!");
             }
         }
     }
